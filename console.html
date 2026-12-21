@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>OBS Yank by Vincent Li</title><link rel="stylesheet" href="/style.css"><script src="/hls.js" defer></script><script src="/app.js" defer></script></head>
+<body>
+<header><div class="cap">
+<div class="app"><img width="142" height="30" src="/obs-yank.png" alt="OBS Yank"><small>by Vincent Li</small></div>
+<nav><button data-tab="live" class="sel">Live view</button><button data-tab="recordings">Recordings</button><button data-tab="planning">Capacity</button><button data-tab="access">Access log</button><button data-tab="settings">Setup</button></nav>
+<span id="mode">Local</span><button id="signout" aria-label="Sign out" title="Sign out" hidden><svg viewBox="0 0 24 24"><path d="M9 4H4v16h5M10 12h11m-4-4 4 4-4 4"/></svg></button></div></header>
+<section id="gate" class="card" hidden><div class="eyebrow">RESTRICTED ACCESS</div><h1>Open OBS Yank</h1><p id="gateText">Use the viewer code from this run.</p><form id="auth"><label id="codeField">Access code<input id="code" type="password" autocomplete="off"></label><button class="primary" type="submit" id="submit">Sign in</button></form><small id="loginError" role="alert"></small></section>
+<main id="main" hidden>
+<div id="alert" role="alert" hidden></div>
+<section id="live" data-panel>
+<div class="top"><div><h1>Sources</h1><div class="summary" id="summary"></div></div><div class="row"><div id="health" class="ok"><i></i><span>Checking server</span></div><button id="setup">Connect OBS</button></div></div>
+<div class="layout">
+<aside class="card"><div class="row railTop"><h2>Stations</h2><span id="num"></span><button id="only" aria-pressed="false">Live only</button></div>
+<div class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="m15.1 15.1 6 6"/></svg><input type="search" id="stationSearch" placeholder="Find a station" aria-label="Find a station" autocomplete="off"></div>
+<div id="stations"></div><div id="countNote"></div></aside>
+<div class="col">
+<article class="card player">
+<div class="row playerHead"><div><span class="liveFlag" id="liveFlag">LIVE</span><h2 id="stationName"></h2></div><div id="viewMode" class="toggle"><button data-view="both" class="sel">Both</button><button data-view="left">Left</button><button data-view="right">Right</button></div></div>
+<div id="surface"><div class="screen"><video id="feed" muted playsinline autoplay></video><div class="cover" id="cover">Connecting…</div></div>
+<div class="controls"><button id="audio" title="Mute or enable audio" aria-label="Enable audio"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 4V5L7 9z"/><path id="vol" d="M16 9l6 6m0-6-6 6"/></svg></button><span id="muted">Muted</span><span id="detail"></span><button id="retry" aria-label="Reconnect" title="Reconnect"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6"/></svg></button><button id="expand" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button></div></div>
+<div class="info"><div><small>Server recording</small><strong id="capture"></strong></div><div><small>Incoming feed</small><strong id="rate"></strong></div><div><small>Last write · UTC</small><strong id="write"></strong></div><div><small>Saved segments</small><strong id="clipped"></strong></div></div>
+</article>
+<article class="card recent"><div class="row"><h2>Latest recordings</h2><button class="link" id="see">View all →</button></div><div id="recent"></div></article>
+</div></div></section>
+<section data-panel id="recordings" hidden>
+<div class="top"><div><h1>Recordings</h1><p>Completed segments on the server. Times are UTC.</p></div><button class="primary" id="goLive">Back to live</button></div>
+<article class="card inset"><div class="filters"><label>Station<select id="filterStation"></select></label><label>Date · UTC<input type="date" id="day"></label><label>Time · UTC<input type="time" id="when" step="1"></label><button id="find" class="primary">Find recording</button><button id="clear">Clear</button></div><p id="found" aria-live="polite"></p>
+<div id="archives"></div><button id="more" hidden>Show more</button></article></section>
+<section data-panel id="planning" hidden><div class="top"><div><h1>Bandwidth &amp; storage</h1><p>Compare an local recorder with an off-site recorder. These are estimates.</p></div></div>
+<div class="capacity"><article class="card inset"><h2>Shift assumptions</h2>
+<div class="inputs"><label>Stations streaming<input id="n" type="number" min="1" max="500" value="4"></label><label>Mbps per station<input id="b" type="number" min=".1" step=".01" max="100" value="2"></label><label>Hours per day<input id="hours" type="number" min=".1" max="24" step=".1" value="3"></label><label>Retention days<input id="days" type="number" min="1" max="3650" value="7"></label><label>Remote views at once<input id="v" type="number" value="1" min="0" max="100"></label><label>Spare capacity (%)<input id="over" type="number" min="0" max="100" value="15"></label></div>
+<p>Use the combined bitrate of the audio and video tracks. The starting figures are illustrative.</p><button id="measured">Reset to 2 Mbps</button></article>
+<article class="card inset"><h2>Modeled upload demand</h2><div id="cost"></div><p>Both screens travel in one video feed. Zooming one side does not reduce the transmission rate.</p><p>These two scenarios compare traffic for planning only. This build has no network viewer. It runs on one machine.</p></article></div></section>
+<section data-panel id="settings" hidden>
+<div class="top"><div><h1>Server setup</h1><p>This console runs on the same computer as the publisher.</p></div><button id="how">Connect OBS</button></div>
+<div class="cfggrid">
+<article class="card"><div class="cfgtitle">01 &nbsp; / &nbsp; SOURCES</div><h2>OBS stream</h2>
+<dl><dt>Configured stations</dt><dd id="cfgstations"></dd><dt>Receiving address</dt><dd id="cfgip"></dd><dt>Streaming port</dt><dd id="cfgport"></dd></dl>
+<p>In OBS, choose Custom under Settings → Stream. Each test source has its own temporary key in OBS mode.</p></article>
+<article class="card"><div class="cfgtitle">02 &nbsp; / &nbsp; LOCAL ARCHIVE</div><h2>Server recording</h2>
+<dl><dt>Completed format</dt><dd>MP4 per station</dd><dt>Target file length</dt><dd id="cfgtime"></dd><dt>Storage policy</dt><dd id="cfgpolicy"></dd></dl>
+<p id="cfgsummary"></p></article>
+<article class="card"><div class="cfgtitle">03 &nbsp; / &nbsp; VIEWER</div><h2>Admin access</h2>
+<dl><dt>Local console</dt><dd id="cfglocal"></dd><dt>Private viewer</dt><dd id="cfgviewer"></dd><dt>Save MP4 in this session</dt><dd id="cfgsave"></dd></dl>
+<p>The viewer cannot control a workstation or launch OBS.</p></article></div>
+<div class="card cfginfo"><div><h2 id="cfglabel"></h2><p id="cfgmessage"></p></div><button id="calc">Plan capacity →</button></div>
+</section>
+<section data-panel id="access" hidden><div class="top"><div><h1>Access log</h1><p>Latest 50 events this run. Times are UTC.</p></div></div><div class="card inset" id="events"></div></section>
+<footer><span id="foot"></span><span id="space"></span></footer>
+</main>
+<dialog id="modal"><div class="row"><h2 id="mTitle"></h2><button aria-label="Close" id="close">×</button></div>
+<div id="replayBox" hidden><video controls playsinline preload="metadata" id="replay"></video><div class="row"><span id="rInfo"></span><a id="dl" class="primary" download>Save MP4</a></div></div>
+<div id="instructions" hidden><p id="tip"></p><ol><li>Use only an authorized practice scene, such as two color sources side by side. Check your scene and audio before publishing.</li><li>In OBS select <b>Settings → Stream → Custom</b>. Copy the server and one full key from your local terminal.</li><li>With H.264 video, AAC audio and a two-second keyframe interval, select <b>Start Streaming</b>. The local relay saves each incoming test feed even if the viewer closes.</li><li>Choose <b>Stop Streaming</b> in OBS. Check the final replay before closing the relay with Ctrl+C.</li></ol><p>The console sees only the OBS program. It cannot start a workstation’s recording, operate its desktop or tell if a local file is recording.</p></div>
+</dialog></body></html>

@@ -1,0 +1,14 @@
+# Keep generated media, external players and machine-local data out of source control.
+*
+!/.gitignore
+!/README.md
+!/CREDITS.md
+!/SETUP.md
+!/index.html
+!/console.html
+!/app.js
+!/style.css
+!/yank.py
+!/test_yank.py
+!/obs-yank.png
+!/preview.png
