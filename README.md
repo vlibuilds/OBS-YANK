@@ -1,18 +1,20 @@
 # OBS YANK
 
+**[Launch the live demo →](https://vlibuilds.github.io/OBS-YANK/)** · No download or sign-in required.
+
 **Built by [Vincent Li](https://github.com/vlibuilds)** · Local video review and recording prototype
 
 **Find the moment when two screens told different stories.**
 
 A coordinator saved Gate 7 at 09:06:10. At 09:09:30, the message sent to passengers still said Gate 4. Reviewing the first screen alone would make the change look complete.
 
-[![At 09:09:30, Studio 01 shows Gate 7 on the operations board and Gate 4 in the public update.](preview.png)](index.html)
+[![At 09:09:30, Studio 01 shows Gate 7 on the operations board and Gate 4 in the public update.](preview.png)](https://vlibuilds.github.io/OBS-YANK/)
 
-[Open the demo file](index.html) · [Run the media console](SETUP.md) · [Credits and dependencies](CREDITS.md)
+[Open the replay lab](https://vlibuilds.github.io/OBS-YANK/) · [Run the media console](SETUP.md) · [Credits and dependencies](CREDITS.md)
 
 ## Try the 15-minute case
 
-Download [index.html](index.html) using **Download raw file** on GitHub and open the saved file in a desktop browser. Everything in the simulation is fictional. It uses no recording devices, media server or sample video files.
+[Start the interactive case](https://vlibuilds.github.io/OBS-YANK/). Everything in the simulation is fictional. It uses no recording devices, media server or sample video files.
 
 1. Select **Studio 01** and **Go to 09:09:30**. Compare **Left**, **Right** and **Both**. Which screen establishes what passengers received?
 2. Enter **09:11:55** and select **Find recording**. The corrected message appears in the next segment, two minutes and 25 seconds after the first alert.
