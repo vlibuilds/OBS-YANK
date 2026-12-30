@@ -15,7 +15,10 @@ async function api(path,data){
  if(!r.ok)throw Error(String(r.status));return r.json()
 }
 let catalogue=[],revision=-1,fetching=false;
+let speech={}, playing='', version=0, transcriptKey='', lookup=0;
 function signScreen(){
+ ++version; ++lookup; speech={}; playing=transcriptKey=$('phrase').value=$('voiceInfo').textContent='';
+ $('matches').dataset.key=''; $('matches').replaceChildren(); $('scriptLines').replaceChildren(); $('archives').hidden=false;
  catalogue=[];revision=-1;
  user=false;state=null;sel='';allNames='';stopLive();if(modal.open)modal.close();
  for(const id of ['stations','events','archives','recent','filterStation'])$(id).replaceChildren();
@@ -104,6 +107,7 @@ function renderLive(){
 $('only').onclick=()=>{only=!only;$('only').setAttribute('aria-pressed',String(only));renderStations()};
 $('stationSearch').oninput=renderStations;
 function watch(f,at=0){
+ playing=f.id; transcriptKey=''; $('scriptLines').replaceChildren(); updateTranscript();
  stopLive();$('instructions').hidden=true;$('replayBox').hidden=false;
  $('mTitle').textContent=name(f.station)+' · '+date(f.time)+' · '+wall(f.time)+' UTC';
  $('rInfo').textContent=timeLen(f.duration)+'   ·   '+(f.size/1e6).toFixed(1)+' MB'+(at?'   ·   Cue '+timeLen(at):'');
@@ -113,13 +117,13 @@ function watch(f,at=0){
  modal.showModal()
 }
 $('close').onclick=()=>modal.close();
-modal.onclose=()=>{replay.pause();replay.onloadedmetadata=null;replay.removeAttribute('src');replay.load();if(user&&tab==='live')renderLive()};
+modal.onclose=()=>{playing="";replay.pause();replay.onloadedmetadata=null;replay.removeAttribute('src');replay.load();if(user&&tab==='live')renderLive()};
 $('setup').onclick=()=>{
  $('mTitle').textContent='Connect a workstation';$('instructions').hidden=false;$('replayBox').hidden=true;
  $('tip').textContent=sample?'This demo uses generated signals. To test a local OBS feed, stop the demo and run python yank.py --obs.':'Authorized tests only. Your local relay saves every feed you start. Keep your terminal private.';modal.showModal()
 };
 function renderFiles(id,files,empty){
- let wrap=$(id);const sig=JSON.stringify([files.map(e=>e.id),focusTime,empty]);
+ let wrap=$(id);const sig=JSON.stringify([files.map(e=>[e.id,speech[e.id]]),focusTime,empty]);
  if(wrap.dataset.sig===sig&&wrap.children.length)return;
  wrap.dataset.sig=sig;wrap.replaceChildren();
  if(!files.length){wrap.append(newEl('div','empty',empty));return}
@@ -129,7 +133,7 @@ function renderFiles(id,files,empty){
   if(at>0)btn.textContent='▶  At '+timeLen(at);
   btn.onclick=()=>watch(f,Math.max(0,at));
   if(id==='archives')line.append(newEl('span','badge',name(f.station)));
-  line.append(newEl('b','',date(f.time)+' · '+wall(f.time)+' UTC'),newEl('small','',timeLen(f.duration)),newEl('small','push',(f.size/1e6).toFixed(1)+' MB'),btn);
+  line.append(newEl('b','',date(f.time)+' · '+wall(f.time)+' UTC'),newEl('small','',timeLen(f.duration)+(speech[f.id]?' · VLIP '+speech[f.id]:'')),newEl('small','push',(f.size/1e6).toFixed(1)+' MB'),btn);
   wrap.append(line)
  }
 }
@@ -140,11 +144,14 @@ function seekOffset(f,t){
 }
 async function archives(){
  if(!state||!user||tab!=='recordings'||fetching)return;
+ const epoch=version;
+ try{const result=await api('vlip'); if(epoch!==version)return; speech=result}catch{speech={}}
+ if(epoch!==version||!user||!state)return;
  if(state.revision!==revision){
   fetching=true;
   try{
    const batch=await api('catalog?after='+Math.max(0,revision));
-   if(!user)return;
+   if(!user||epoch!==version)return;
    catalogue=(batch.reset?batch.rows:catalogue.concat(batch.rows)).sort((a,b)=>b.time-a.time);
    revision=batch.revision
   }catch{ $('found').textContent='Could not load the recordings. Retrying…';return }
@@ -157,6 +164,7 @@ async function archives(){
   const delta=seekOffset(f,focusTime);return delta>=0&&(!dateWanted||parts(f.time+delta).day===dateWanted)
  });
  else if(dateWanted)list=list.filter(f=>parts(f.time).day===dateWanted||parts(f.time+f.duration-.1).day===dateWanted);
+ searchLines(list);
  $('found').textContent=list.length+' completed segment'+(list.length===1?'':'s')+(focusTime!=null?' covering the selected time. Confirm the date and playback.':'');
  renderFiles('archives',list.slice(0,limit),'No saved segment covers this selection. Check the date and allow the current segment to finish.');
  $('more').hidden=list.length<=limit
@@ -166,7 +174,7 @@ function applyTime(){
  limit=30;archives()
 }
 $('find').onclick=applyTime;$('filterStation').onchange=applyTime;$('day').onchange=applyTime;
-$('clear').onclick=()=>{$('filterStation').value=$('day').value=$('when').value='';applyTime()};
+$('clear').onclick=()=>{$('phrase').value='';$('filterStation').value=$('day').value=$('when').value='';applyTime()};
 $('more').onclick=()=>{limit+=30;archives()};
 $('see').onclick=()=>{$('filterStation').value=sel;$('day').value=$('when').value='';focusTime=null;switchTo('recordings')};
 $('goLive').onclick=()=>switchTo('live');
@@ -226,10 +234,48 @@ async function refresh(){
   $('space').textContent=r.free+' GB free on server';
   let ns=JSON.stringify(r.stations.map(s=>s.id));
   if(allNames!==ns){allNames=ns;$('filterStation').replaceChildren(new Option('All stations',''));for(let s of r.stations)$('filterStation').append(new Option(s.label,s.id))}
-  if(tab==='settings')settings();if(tab==='live'&&!modal.open)renderLive();if(tab==='recordings')archives();if(tab==='access')events()
+  if(playing)updateTranscript();if(tab==='settings')settings();if(tab==='live'&&!modal.open)renderLive();if(tab==='recordings')archives();if(tab==='access')events()
  }catch{if(user){$('alert').hidden=false;$('alert').textContent='Lost connection to the console. Status unavailable.';if(state){state.ok=false;if(tab==='live')renderLive()}}}
  finally{waiting=false}
 }
 init();
 function init(){boot();setInterval(refresh,3000)}
 
+
+async function updateTranscript(){
+ const ref=playing, box=$('scriptLines');
+ if(!ref||transcriptKey===ref)return;
+ try{
+  const {status,lines}=await api('transcript/'+ref);
+  if(ref!==playing||!user)return;
+  const label=sample?'Silent practice feed':'VLIP · '+status;
+  box.replaceChildren(newEl('small','',label));
+  if(['Ready','Failed','Disabled','No speech detected'].includes(status))transcriptKey=ref;
+  for(const [at,line] of lines){
+   const b=newEl('button','phrase',timeLen(at)+' · '+line);
+   b.onclick=()=>{replay.currentTime=Math.max(0,at-2);replay.play().catch(()=>{})};
+   box.append(b)
+  }
+ }catch{if(ref===playing)box.textContent='Transcript unavailable. Replay is still available.'}
+}
+async function searchLines(files){
+ const term=$('phrase').value.trim(), seq=++lookup, box=$('matches'), note=$('voiceInfo');
+ $('archives').hidden=!!term;
+ const ready=files.filter(f=>speech[f.id]==='Ready').length;
+ const summary=sample?'Practice feeds are silent.':ready+' of '+files.length+' selected recordings have searchable speech.';
+ if(!term){box.dataset.key="";box.replaceChildren();note.textContent=summary;return}
+ try{
+  const hits=await api('search',{term});
+  if(seq!==lookup||!user||term!==$('phrase').value.trim())return;
+  const rows=[];
+  for(const f of files)for(const [at,line] of hits[f.id]||[]){
+   const b=newEl('button','phrase',name(f.station)+' · '+date(f.time+at)+' · '+wall(f.time+at)+' UTC — '+line);
+   b.onclick=()=>watch(f,Math.max(0,at-2)); rows.push(b)
+  }
+  if(box.dataset.key!==JSON.stringify([term,rows.map(b=>b.textContent)]))box.replaceChildren(...rows);
+  box.dataset.key=JSON.stringify([term,rows.map(b=>b.textContent)]);
+  note.textContent=rows.length+' matches. '+summary+' Verify the original audio.'
+ }catch{if(seq===lookup){box.dataset.key='';box.replaceChildren();note.textContent='Search unavailable. Clear the phrase to browse recordings.'}}
+}
+let typing;
+$('phrase').oninput=()=>{++lookup;$("matches").dataset.key="";clearTimeout(typing);$('matches').replaceChildren();typing=setTimeout(archives,220)};

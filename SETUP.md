@@ -4,6 +4,16 @@ Vincent Li • Local source edition
 
 Open `index.html` for the standalone simulation. The instructions below run the separate media pipeline on one machine. No OBS profile is required for the generated demo.
 
+## VLIP
+
+Optional for OBS mode. Skip this section for the silent test patterns. To try search without installing models, use the fictional examples in `index.html`.
+
+1. Complete the prerequisites below. Create a folder named `VLIP` beside `yank.py`.
+2. Put [whisper.cpp](https://github.com/ggml-org/whisper.cpp) CLI and its required runtime libraries there. Name the executable `whisper-cli.exe` on Windows or `whisper-cli` on macOS or Linux. Use a build supporting VAD and JSON output. Add [ggml-small.en-q5_1.bin](https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-small.en-q5_1.bin) and the [Silero 5.1.2 model](https://huggingface.co/ggml-org/whisper-vad) named `ggml-silero-v5.1.2.bin`.
+3. Follow the local OBS steps below with fictional spoken audio. With these files present, OBS mode processes existing and newly closed MP4s in the local archive. The single worker uses two CPU threads. Allow pending work to finish on shutdown.
+4. Open **Recordings**. Play any saved segment, check its VLIP status or enter a phrase to search ready transcripts across stations. Clear the time and station filters for the widest search. Matching ignores capitalization and stays within one transcript line. A result opens the original MP4. Times use the console’s UTC clock.
+5. Timed JSON lives in `~/.obs-yank/Transcripts` by default. Protect and delete it along with its recordings. To disable transcription and search, create an empty `VLIP.off` beside `yank.py` before starting. Existing transcript files remain on disk.
+
 ## Install the prerequisites
 
 - [Python 3.11 or later](https://www.python.org/downloads/) runs the console with the standard library.

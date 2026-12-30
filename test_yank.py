@@ -33,7 +33,7 @@ class ConsoleTest(unittest.TestCase):
         client = http.client.HTTPConnection(yank.LO, self.hub.port, timeout=10)
         headers = {'Origin': f'http://{yank.LO}:{self.hub.port}', 'Content-Type': 'application/json',
                    'Cookie': self.cookie, **extra}
-        body = json.dumps({'code': code}) if code is not None else None
+        body = json.dumps(code if isinstance(code, dict) else {'code': code}) if code is not None else None
         try:
             client.request('POST' if body else 'GET', path, body, headers)
             result = client.getresponse()
@@ -60,6 +60,24 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual(self.request('/catalog?after=0')[0], 200)
         self.assertEqual(self.request('/logout', '')[0], 200)
         self.assertEqual(self.request('/status')[0], 401)
+
+    def test_speech_search(self):
+        query = {'term': 'RETURN'}
+        for route in ['/vlip', '/transcript/a']:
+            self.assertEqual(self.request(route)[0], 401)
+        self.assertEqual(self.request('/search', query)[0], 401)
+        self.request('/login', self.hub.pin)
+        voice = self.hub.speech
+        voice.items = {'a': ('Ready', [[4, 'Please return'], [8, 'Stand by']]),
+                       'b': ('Ready', [[3, 'Return confirmed']]),
+                       'c': ('Processing', []), 'd': ('Failed', [])}
+        self.assertEqual(json.loads(self.request('/search', query)[1]),
+                         {'a': [[4, 'Please return']], 'b': [[3, 'Return confirmed']]})
+        self.assertEqual(self.request('/search', {'term': ' '})[0], 400)
+        self.assertEqual(json.loads(self.request('/vlip')[1])['d'], 'Failed')
+        self.assertEqual(json.loads(self.request('/transcript/a')[1])['lines'][1][0], 8)
+        self.request('/logout', '')
+        self.assertEqual(self.request('/search', query)[0], 401)
 
     def test_player_range_and_catalogue(self):
         self.request('/login', self.hub.pin)

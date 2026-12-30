@@ -3,6 +3,7 @@ Explicit OBS publishers only. The manager interface has no workstation control A
 """
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import queue
 import argparse, base64, http.client, json, os, re, secrets, shutil, signal
 import socket, subprocess, sys, tempfile, threading, time, webbrowser
 from http.cookies import SimpleCookie
@@ -78,6 +79,119 @@ def generate_sample(target, index):
     graph = f'{left}=size=640x360:rate=12,format=yuv420p[a];{right}=size=640x360:rate=12,format=yuv420p[b];[a][b]hstack=inputs=2'
     subprocess.run([FF, '-nostdin', '-v', 'error', '-n', '-f', 'lavfi', '-i', graph, '-f', 'lavfi', '-i', 'anullsrc=r=44100:cl=stereo', '-t', '6', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-preset', 'ultrafast', '-threads', '2', '-g', '24', '-sc_threshold', '0', '-c:a', 'aac', '-movflags', '+faststart', str(target)], check=True, timeout=60)
 
+class Speech:
+
+    def __init__(self, hub):
+        self.hub = hub
+        self.store = hub.home / 'Transcripts'
+        self.pending = queue.Queue()
+        self.items = {}
+        self.lock = threading.RLock()
+        self.engine = BASE / 'VLIP'
+        self.exe = self.engine / ('whisper-cli.exe' if os.name == 'nt' else 'whisper-cli')
+        self.model = self.engine / 'ggml-small.en-q5_1.bin'
+        self.vad = self.engine / 'ggml-silero-v5.1.2.bin'
+        self.active = not hub.demo and all((p.is_file() for p in (self.exe, self.model, self.vad))) and (not (BASE / 'VLIP.off').exists())
+        self.thread = threading.Thread(target=self.worker, daemon=True)
+        self.thread.start()
+
+    def add(self, entry, file):
+        ref = entry['id']
+        with self.lock:
+            if ref in self.items:
+                return
+            if self.active:
+                saved = self.store / (ref + '.json')
+                try:
+                    if saved.is_symlink():
+                        raise ValueError()
+                    obj = json.loads(saved.read_text(encoding='utf8'))
+                    if obj['recording'] != entry or not isinstance(obj['lines'], list):
+                        raise ValueError()
+                    lines = [[t, m] for t, m in obj['lines'] if isinstance(m, str) and 0 <= t < entry['duration']]
+                    self.items[ref] = ('Ready' if lines else 'No speech detected', lines)
+                    return
+                except (ValueError, TypeError, KeyError, OSError):
+                    pass
+            self.items[ref] = ('Queued' if self.active else 'Disabled', [])
+        if self.active:
+            self.pending.put((entry, file))
+
+    def statuses(self):
+        with self.lock:
+            return {k: v[0] for k, v in self.items.items()}
+
+    def search(self, term):
+        with self.lock:
+            ready = [(ref, lines) for ref, (status, lines) in self.items.items()
+                     if status == 'Ready']
+        matches = {}
+        for ref, lines in ready:
+            hits = [[at, line] for at, line in lines if term in line.casefold()]
+            if hits:
+                matches[ref] = hits
+        return matches
+
+    def read(self, ref):
+        with self.lock:
+            return self.items.get(ref, ('Waiting', []))
+
+    def finish(self):
+        self.pending.put(None)
+        if self.pending.qsize() > 1:
+            out('  Finishing local transcripts. The original MP4s are already saved.')
+        self.thread.join()
+
+    def worker(self):
+        while True:
+            job = self.pending.get()
+            if job is None:
+                return
+            entry, file = job
+            ref = entry['id']
+            for attempt in range(2):
+                try:
+                    with self.lock:
+                        self.items[ref] = ('Processing' if not attempt else 'Retrying', [])
+                    lines = self.convert(file, entry)
+                    state = 'Ready' if lines else 'No speech detected'
+                    self.store.mkdir(exist_ok=True)
+                    dest = self.store / (ref + '.json')
+                    tmp = dest.with_suffix('.tmp')
+                    tmp.write_text(json.dumps(dict(recording=entry, lines=lines, status=state)), encoding='utf8')
+                    tmp.replace(dest)
+                    with self.lock:
+                        self.items[ref] = (state, lines)
+                    break
+                except Exception as e:
+                    if attempt:
+                        out('  VLIP failed for', ref, type(e).__name__, '- original remains available.')
+                        with self.lock:
+                            self.items[ref] = ('Failed', [])
+                    else:
+                        time.sleep(1)
+
+    def convert(self, file, entry):
+        if file.is_symlink() or shutil.disk_usage(self.hub.home).free < 800000000:
+            raise OSError()
+        opts = {'creationflags': subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
+
+        def call(args):
+            subprocess.run(args, check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=max(90, int(entry['duration'] * 4)), **opts)
+        with tempfile.TemporaryDirectory(dir=self.hub.home) as work:
+            w = Path(work) / 'speech.wav'
+            target = Path(work) / 'lines'
+            call([FF, '-nostdin', '-v', 'error', '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', w])
+            call([self.exe, '-ng', '-l', 'en', '-m', self.model, '-t', '2', '-bs', '1', '-mc', '0', '-sns', '-ml', '58', '-sow', '--vad', '-vm', self.vad, '-vsd', '450', '-vp', '200', '-oj', '-of', target, '-f', w])
+            lines = []
+            for row in json.loads(target.with_suffix('.json').read_text(encoding='utf8'))['transcription']:
+                t = row['offsets']['from'] / 1000
+                msg = row['text'].strip()
+                if msg and 0 <= t < entry['duration']:
+                    lines.append([t, msg])
+            return lines
+
+
 class Hub:
     """Run exactly one local relay. Demo and OBS archives are always separate."""
 
@@ -129,6 +243,8 @@ class Hub:
         self.added = []
         self.meta = {}
         self.secrets = {k: token() for k in self.station}
+
+        self.speech = Speech(self)
 
     def key(self, k):
         return k + '?user=src' + k + '&pass=' + self.secrets[k]
@@ -257,6 +373,8 @@ class Hub:
             self.latest[k] = sorted(self.latest[k] + [entry], key=lambda e: -e['time'])[:2]
             if not self.demo:
                 self.added.append(entry)
+        if not self.demo:
+            self.speech.add(entry, f)
         return True
 
     def collect(self, final=False):
@@ -353,6 +471,7 @@ class Hub:
                 self.collect(True)
         except Exception:
             out('An incomplete segment remains in Incoming.')
+        self.speech.finish()
         self.work.cleanup()
 
 
@@ -450,6 +569,12 @@ class Page(BaseHTTPRequestHandler):
             return self.data({'ok': True}, h={'Set-Cookie': 'yank_session=' + key + ck})
         if not self.session:
             return self.response(401)
+        if self.path == '/search':
+            term = d.get('term')
+            if not isinstance(term, str) or not 1 <= len(term.strip()) <= 100:
+                return self.response(400)
+            term = term.strip().casefold()
+            return self.data(s.speech.search(term))
         if self.path == '/logout':
             s.sid.pop(self.key, None)
             s.audit('Signed out', who=self.who)
@@ -474,6 +599,11 @@ class Page(BaseHTTPRequestHandler):
             return self.data(dict(demo=s.demo, signed=bool(self.session)))
         if not self.session:
             return self.response(401)
+        if path == '/vlip':
+            return self.data(s.speech.statuses())
+        if path.startswith('/transcript/'):
+            status, lines = s.speech.read(path[len('/transcript/'):])
+            return self.data(dict(status=status, lines=lines))
         if path == '/status':
             return self.data(dict(s.snapshot(), canExport=True, localOnly=True, ingestPort=s.rtmp, webPort=s.port))
         if path == '/catalog' and re.fullmatch('after=[0-9]{1,10}', query):
@@ -548,6 +678,7 @@ def run():
     if not MTX or not FF:
         raise RuntimeError('Install FFmpeg and MediaMTX on PATH. See SETUP.md.')
     if args.obs:
+        out('If VLIP is installed, saved and new recordings are transcribed locally. Use VLIP.off to disable it.')
         out('Local OBS test. Every published session is saved on this machine until you delete it.')
         out('Use only approved content, with permission. Closing the browser does not stop the relay.')
         if input('Type RECORD to proceed: ').strip() != 'RECORD':

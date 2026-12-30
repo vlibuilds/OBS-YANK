@@ -12,6 +12,14 @@ A coordinator saved Gate 7 at 09:06:10. At 09:09:30, the message sent to passeng
 
 [Open the replay lab](https://vlibuilds.github.io/OBS-YANK/) · [Run the media console](SETUP.md) · [Credits and dependencies](CREDITS.md)
 
+## 1.1 preview · Find spoken moments across recordings
+
+In the [interactive demo](https://vlibuilds.github.io/OBS-YANK/), search **gate** to follow one change across three clips. Try **team** to jump between stations. Each result opens a simulated moment on both screens. The demo uses fictional, hand-written examples.
+
+The [local console](SETUP.md#vlip) can transcribe authorized OBS recordings on your computer using whisper.cpp. Play a finished MP4 while VLIP works, even if transcription fails. In **Recordings**, search a word or phrase across ready transcripts, narrow by station or UTC date, and select a line to hear up to two seconds of context before it. A transcript can mishear words or miss speech. Check the recording before drawing conclusions.
+
+This public source edition runs on one computer. It excludes workstation configurations, private recordings, model weights and bundled executables.
+
 ## Try the 15-minute case
 
 [Start the interactive case](https://vlibuilds.github.io/OBS-YANK/). Everything in the simulation is fictional. It uses no recording devices, media server or sample video files.

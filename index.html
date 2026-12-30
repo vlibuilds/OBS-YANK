@@ -13,6 +13,9 @@
 <div class="stage"><div class="telemetry"><span id="mode" class="tag">Sample replay</span><time id="clock">09:09:30</time></div>
 <div id="screens" class="screens"><div id="left" class="screen"><h3 id="titleLeft">01 / Operations board</h3><div class="scene" id="board"></div></div><div id="right" class="screen"><h3 id="titleRight">02 / Public updates</h3><div class="scene" id="notice"></div></div></div>
 <div class="empty" id="empty" hidden></div><div class="transport"><button id="play">Play</button><time>09:00</time><input id="scrub" aria-label="Replay position" type="range" min="0" max="899" value="570"><time>09:15</time></div></div>
+<div class="archive"><h2>VLIP 1.1 · Search across recordings</h2>
+<form class="tools" id="speechForm"><label>Fictional transcript samples<input type="search" id="speechQuery" value="gate" maxlength="80"></label><button class="primary">Search</button></form>
+<div id="speechHits" aria-live="polite"></div></div>
 <div class="archive"><h2>Find a recording</h2><form class="tools" id="find"><label>Sample time · UTC<input type="time" step="1" required id="query" value="09:09:30"></label><button class="primary">Find recording</button><button id="next" type="button">Next event →</button></form><div id="clips" class="clips"></div><p id="result" role="status"></p></div>
 </article></div>
 <p class="note"><b>Try Studio 02 at 09:07.</b> A gap in the archive leaves the action unverified. Look for another source before drawing conclusions.</p>
@@ -67,6 +70,33 @@ $('scrub').oninput=e=>seek(+e.target.value);
 $('next').onclick=()=>{const next=events[station].find(x=>x>t);if(next!=null)seek(next,'Next event')};
 $('find').onsubmit=e=>{e.preventDefault();const sec=$('query').valueAsNumber/1000-9*3600;if(!Number.isInteger(sec)||sec<0||sec>=900){stop();$('result').textContent='Enter a sample time from 09:00:00 through 09:14:59. The previous selection is unchanged.';return}seek(sec,'Time lookup')};
 $('play').onclick=()=>{if(timer){stop();return}if(t%300===299)t-=299;log('Play');draw();$('play').textContent='Pause';timer=setInterval(()=>{t++;draw();if(t%300===299)stop()},1000)};
+// Authored examples only. No microphone, remote service or real recordings.
+const practiceLines=[
+ [0,120,'Gate 4 is closing. Please check the shuttle.'],
+ [1,180,'Please check the room for the sound team.'],
+ [0,370,'Shuttle 42 is saved for Gate 7.'],
+ [0,570,'The passenger alert still says Gate 4.'],
+ [0,645,'Driver confirmed Gate 7.'],
+ [0,715,'We sent the corrected alert for Gate 7.'],
+ [1,750,'The team confirmed Room 5.'],
+ [2,690,'The preview is ready for team review.']
+];
+function showSpeech(){
+ const q=$('speechQuery').value.trim().toLowerCase(),box=$('speechHits');
+ box.replaceChildren();
+ for(const [i,at,line] of practiceLines.slice().sort((a,b)=>a[1]-b[1])){
+  if(!q||!line.toLowerCase().includes(q))continue;
+  const b=document.createElement('button');
+  b.style.cssText='display:block;width:100%;text-align:left;height:auto;white-space:normal;margin-top:6px;padding:9px';
+  b.textContent=feeds[i]+' · '+clock(at)+' — '+line;
+  b.onclick=()=>{t=at;pick(i);document.querySelector('[data-side="both"]').click();$('clock').scrollIntoView({block:'center'})};
+  box.append(b);
+ }
+ if(!box.children.length)box.textContent='Try “gate” or “team” to find sample moments.';
+}
+$('speechForm').onsubmit=e=>{e.preventDefault();showSpeech()};
+$('speechQuery').oninput=showSpeech;
+showSpeech();
 function size(){const ids=['rate','daily','total'];if(!$('params').checkValidity()){ids.forEach(k=>$(k).textContent='—');$('explain').textContent='Check the five inputs. Use positive values and a reserve of 0–100%.';return}
  const v=['n','b','h','days','reserve'].map(k=>Number($(k).value)),out=estimate(...v);
  ids.forEach((id,i)=>$(id).textContent=(out[i]<0.01?'<0.01':out[i].toLocaleString('en-US',{minimumFractionDigits:i===2?2:0,maximumFractionDigits:2}))+[' Mbps',' GB',' TB'][i]);

@@ -25,7 +25,9 @@
 <section data-panel id="recordings" hidden>
 <div class="top"><div><h1>Recordings</h1><p>Completed segments on the server. Times are UTC.</p></div><button class="primary" id="goLive">Back to live</button></div>
 <article class="card inset"><div class="filters"><label>Station<select id="filterStation"></select></label><label>Date · UTC<input type="date" id="day"></label><label>Time · UTC<input type="time" id="when" step="1"></label><button id="find" class="primary">Find recording</button><button id="clear">Clear</button></div><p id="found" aria-live="polite"></p>
-<div id="archives"></div><button id="more" hidden>Show more</button></article></section>
+<div class="voice"><label>VLIP 1.1 · Search across recordings
+<input id="phrase" type="search" maxlength="100" placeholder="Word or phrase"></label>
+<small id="voiceInfo" role="status"></small></div><div id="matches"></div><div id="archives"></div><button id="more" hidden>Show more</button></article></section>
 <section data-panel id="planning" hidden><div class="top"><div><h1>Bandwidth &amp; storage</h1><p>Compare an local recorder with an off-site recorder. These are estimates.</p></div></div>
 <div class="capacity"><article class="card inset"><h2>Shift assumptions</h2>
 <div class="inputs"><label>Stations streaming<input id="n" type="number" min="1" max="500" value="4"></label><label>Mbps per station<input id="b" type="number" min=".1" step=".01" max="100" value="2"></label><label>Hours per day<input id="hours" type="number" min=".1" max="24" step=".1" value="3"></label><label>Retention days<input id="days" type="number" min="1" max="3650" value="7"></label><label>Remote views at once<input id="v" type="number" value="1" min="0" max="100"></label><label>Spare capacity (%)<input id="over" type="number" min="0" max="100" value="15"></label></div>
@@ -49,6 +51,6 @@
 <footer><span id="foot"></span><span id="space"></span></footer>
 </main>
 <dialog id="modal"><div class="row"><h2 id="mTitle"></h2><button aria-label="Close" id="close">×</button></div>
-<div id="replayBox" hidden><video controls playsinline preload="metadata" id="replay"></video><div class="row"><span id="rInfo"></span><a id="dl" class="primary" download>Save MP4</a></div></div>
+<div id="replayBox" hidden><video controls playsinline preload="metadata" id="replay"></video><div class="row"><span id="rInfo"></span><a id="dl" class="primary" download>Save MP4</a></div><div id="scriptLines"></div></div>
 <div id="instructions" hidden><p id="tip"></p><ol><li>Use only an authorized practice scene, such as two color sources side by side. Check your scene and audio before publishing.</li><li>In OBS select <b>Settings → Stream → Custom</b>. Copy the server and one full key from your local terminal.</li><li>With H.264 video, AAC audio and a two-second keyframe interval, select <b>Start Streaming</b>. The local relay saves each incoming test feed even if the viewer closes.</li><li>Choose <b>Stop Streaming</b> in OBS. Check the final replay before closing the relay with Ctrl+C.</li></ol><p>The console sees only the OBS program. It cannot start a workstation’s recording, operate its desktop or tell if a local file is recording.</p></div>
 </dialog></body></html>
