@@ -52,6 +52,8 @@ In OBS mode a background worker uses two CPU threads, processing one file at a t
 <a id="optional-local-obs-test"></a>
 ## 4. Send a fictional case from OBS Studio
 
+Each dispatcher workstation sends **one stream** containing both of its monitors and the intended audio. The YANK host receives and saves that stream. If you test a second workstation, give it its own station key and review its recording separately.
+
 Use a separate test profile and scene collection. Keep personal information, credentials, the YANK viewer and the terminal out of the scene. Leave microphones and unrelated audio disabled. Only publish authorized test content.
 
 1. **Start the host.** Run `python yank.py --obs` and type `RECORD` at the prompt. Open [the local viewer](http://127.0.0.1:8920/) and sign in with the temporary viewer code in the terminal.

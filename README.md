@@ -14,6 +14,8 @@ YANK saves an authorized OBS stream in short, playable recordings. Find a moment
 
 ## Try an audit in your browser
 
+For OBS Audit, follow one workstation’s recording from the first cue through the outcome. A YANK host can store streams from several workstations. Each stream is a separate recording with its own timeline.
+
 The [replay lab](https://vlibuilds.github.io/OBS-YANK/) uses fictional screens and scripted transcript lines. It needs no sign-in, camera, microphone or OBS installation. Search **gate** and select a result to open both screens at that time.
 
 | Time in the demo (UTC) | What the reviewer can establish |
@@ -31,7 +33,7 @@ Try **team** to switch stations through search results. Then select **Studio 02*
 
 | Tool | What it does | What the reviewer does |
 | --- | --- | --- |
-| **OBS Studio** | Sends one program with the two desktops of one station side by side, plus the selected audio. | Check that both sides are readable and the audio meter responds, then select **Start Streaming**. No separate control computer is required. |
+| **OBS Studio** | Combines both monitors of one dispatcher workstation and the selected audio into a single stream. | Check that both screens are readable and the audio meter responds, then select **Start Streaming**. |
 | **OBS YANK** | Receives the stream locally and saves each completed segment as an MP4. | Check **Live view**, then play a saved file under **Recordings** to verify the archive. |
 | **VLip search in YANK** | An optional local whisper.cpp worker creates timestamped text beside the archive. The video stays in place. | Search a word or phrase across ready transcripts. Select a match to start up to two seconds before the line. Check the original audio and screens. |
 | **[VLip for Windows](https://github.com/vlibuilds/VLip)** | Optionally trims a saved video into a separate review clip. | Choose **Save MP4** in YANK, then open the downloaded file in VLip manually. YANK saves one whole segment per download. Keep adjacent files if the incident crosses a boundary. |
