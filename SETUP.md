@@ -17,7 +17,7 @@ Download and extract the [repository](https://github.com/vlibuilds/OBS-YANK) or 
 
 Put the first three tools on PATH. Check `python --version`, `mediamtx --version` and `ffmpeg -version`. Substitute `py -3` on Windows or `python3` on macOS and Linux if needed.
 
-**Live video in the browser:** Use native HLS support, or copy `dist/hls.light.min.js` from [hls.js 1.7.5](https://www.npmjs.com/package/hls.js/v/1.7.5) beside `yank.py`, retaining its license and notices. The live player loads this local file. Saved MP4 playback works independently.
+**For live video**, use a browser with native HLS support or install the local player. Under **Assets** on the [hls.js 1.7.5 release](https://github.com/video-dev/hls.js/releases/tag/v1.7.5), download `release.zip`. Extract it and copy `dist/hls.light.min.js` beside `yank.py`. Keep the [license](https://github.com/video-dev/hls.js/blob/v1.7.5/LICENSE) and notices. Saved MP4 playback works independently.
 
 ## 2. Verify recording and replay with silent test feeds
 
@@ -67,6 +67,8 @@ Use a separate test profile and scene collection. Keep personal information, cre
 - **By speech:** In **Recordings**, clear any unwanted time or station filters. Search for `confirm` after transcription finishes. Matching ignores capitalization and uses text within one transcript line. Select a match to play up to two seconds before the words. Check adjacent files for earlier context.
 - **By outcome:** Follow the [incident review procedure](README.md#review-one-incident). Verify the original video and audio. Record the cue, action, result or accepted handoff and any evidence gaps in the [worksheet](https://vlibuilds.github.io/OBS-Audit/worksheet.html).
 - **For a clip:** **Save MP4** downloads the entire selected segment. Open it manually in [VLip for Windows](https://github.com/vlibuilds/VLip) to trim a copy. If an incident crosses files, save each needed segment. The public console does not assemble them automatically.
+
+**Read the two clocks together.** If the file starts at 22:13:20 UTC and the selected line says 0:16, the match is at 22:13:36 UTC. Playback starts up to two seconds earlier for context. Selecting a different line updates both the match time and the offset. Cite the original event time once you have checked the recording.
 
 ### If you cannot find a match
 
