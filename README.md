@@ -1,69 +1,65 @@
-# OBS YANK
+# OBS YANK 1.1
 
-**[Launch the live demo →](https://vlibuilds.github.io/OBS-YANK/)** · No download or sign-in required.
+**[Try the 15-minute audit demo](https://vlibuilds.github.io/OBS-YANK/)** · [Set up the local console](SETUP.md) · [Open the audit worksheet](https://vlibuilds.github.io/OBS-Audit/worksheet.html)
 
-**Built by [Vincent Li](https://github.com/vlibuilds)** · Local video review and recording prototype
+Built by [Vincent Li](https://github.com/vlibuilds) · Local recording and review prototype for OBS Studio
 
-**Find the moment when two screens told different stories.**
+**Did the dispatcher understand the issue, choose an appropriate action and follow through?** A call can tell you what someone promised. Reviewing both desktops before and after the call shows what triggered it, what changed in the system and whether the next person received the right information.
 
-A coordinator saved Gate 7 at 09:06:10. At 09:09:30, the message sent to passengers still said Gate 4. Reviewing the first screen alone would make the change look complete.
+YANK saves an authorized OBS stream in short, playable recordings. Find a moment by station and time, or search the words spoken across recordings with optional VLip transcription. **You can play a finished recording while transcription is queued, running or unavailable.**
 
-[![At 09:09:30, Studio 01 shows Gate 7 on the operations board and Gate 4 in the public update.](preview.png)](https://vlibuilds.github.io/OBS-YANK/)
+[![In the fictional Studio 01 case, the operations board shows Gate 7 while the first passenger alert still shows Gate 4.](preview.png)](https://vlibuilds.github.io/OBS-YANK/)
 
-[Open the replay lab](https://vlibuilds.github.io/OBS-YANK/) · [Run the media console](SETUP.md) · [Credits and dependencies](CREDITS.md)
+## Try an audit in your browser
 
-## 1.1 preview · Find spoken moments across recordings
+The [replay lab](https://vlibuilds.github.io/OBS-YANK/) uses fictional screens and scripted transcript lines. It needs no sign-in, camera, microphone or OBS installation. Search **gate** and select a result to open both screens at that time.
 
-In the [interactive demo](https://vlibuilds.github.io/OBS-YANK/), search **gate** to follow one change across three clips. Try **team** to jump between stations. Each result opens a simulated moment on both screens. The demo uses fictional, hand-written examples.
-
-The [local console](SETUP.md#vlip) can transcribe authorized OBS recordings on your computer using whisper.cpp. Play a finished MP4 while VLIP works, even if transcription fails. In **Recordings**, search a word or phrase across ready transcripts, narrow by station or UTC date, and select a line to hear up to two seconds of context before it. A transcript can mishear words or miss speech. Check the recording before drawing conclusions.
-
-This public source edition runs on one computer. It excludes workstation configurations, private recordings, model weights and bundled executables.
-
-## Try the 15-minute case
-
-[Start the interactive case](https://vlibuilds.github.io/OBS-YANK/). Everything in the simulation is fictional. It uses no recording devices, media server or sample video files.
-
-1. Select **Studio 01** and **Go to 09:09:30**. Compare **Left**, **Right** and **Both**. Which screen establishes what passengers received?
-2. Enter **09:11:55** and select **Find recording**. The corrected message appears in the next segment, two minutes and 25 seconds after the first alert.
-3. Switch to **Studio 02** and look up **09:07:00**. The archive is missing that interval. Record the gap as an unknown. It cannot tell you what the operator did.
-
-## How the local console works
-
-I designed YANK to answer three separate questions during a review. Is a feed arriving? Is the recorder writing to disk? Can a reviewer actually play the saved segment?
-
-| Step | What YANK checks |
+| Time in the demo (UTC) | What the reviewer can establish |
 | --- | --- |
-| Receive | A local MediaMTX relay accepts one publisher per station. The console compares incoming byte counts over time to flag a stalled signal. |
-| Record | YANK checks file activity separately. A live feed can appear before a write is visible. |
-| Replay | FFmpeg packages closed segments as MP4 files. YANK indexes their station, receipt time, duration and size. A time search opens the matching segment at the requested offset. |
-| Review | The viewer can enlarge either half of a paired program, save the full segment and inspect recent access requests. |
+| 09:02:00 | A warning about the Gate 4 closure appears. This is the first visible cue. |
+| 09:03:00–09:08:00 | During the call, the operator repeats Gate 7 at 09:04:20 and saves it at 09:06:10. |
+| 09:09:30 | The board shows Gate 7, but the first passenger alert still says Gate 4. A review ending with the call would miss this. |
+| 09:10:45–09:11:55 | The driver confirms Gate 7. The passenger notice is corrected 2 minutes and 25 seconds after the first alert. Those are separate outcomes. |
 
-The **Capacity** tab estimates bandwidth and storage. For example, four streams at 2 Mbps each for three hours produce about 10.8 GB per day before overhead. Selecting one side of a video changes the view while the full stream continues to arrive.
+Try **team** to switch stations through search results. Then select **Studio 02** and look up **09:07:00**. The recording is missing. Mark that step **Unclear** unless another source establishes what happened.
 
-### Run the source
+## How OBS, YANK and VLip work together
 
-Install Python 3.11+, MediaMTX and FFmpeg using the [setup guide](SETUP.md). Then run the following command from the project folder.
+| Tool | What it does | What the reviewer does |
+| --- | --- | --- |
+| **OBS Studio** | Sends one program with the two desktops of one station side by side, plus the selected audio. | Check that both sides are readable and the audio meter responds, then select **Start Streaming**. No separate control computer is required. |
+| **OBS YANK** | Receives the stream locally and saves each completed segment as an MP4. | Check **Live view**, then play a saved file under **Recordings** to verify the archive. |
+| **VLip search in YANK** | An optional local whisper.cpp worker creates timestamped text beside the archive. The video stays in place. | Search a word or phrase across ready transcripts. Select a match to start up to two seconds before the line. Check the original audio and screens. |
+| **[VLip for Windows](https://github.com/vlibuilds/VLip)** | Optionally trims a saved video into a separate review clip. | Choose **Save MP4** in YANK, then open the downloaded file in VLip manually. YANK saves one whole segment per download. Keep adjacent files if the incident crosses a boundary. |
+| **[OBS Audit](https://vlibuilds.github.io/OBS-Audit/)** | Provides a practice case and a [blank worksheet](https://vlibuilds.github.io/OBS-Audit/worksheet.html). | Record your findings and timestamps. The reviewer decides what the evidence supports. |
 
-```sh
-python yank.py
-```
+The local search runs inside YANK without the separate VLip desktop app. Clips, transcripts and ratings do not transfer automatically between the projects. Each demo uses its own clock. For example, VLip compresses the same fictional scenario into a shorter timeline.
 
-The default run creates three silent test signals and leaves a fourth source offline. It uses an eight-minute rolling archive and clears temporary files on normal shutdown. The standalone gate-change scenario and the locally generated color patterns serve different purposes. The first teaches review decisions. The second exercises real video transport, recording and playback.
+## Review one incident
 
-An optional local OBS test requires explicit confirmation in the terminal and **Start Streaming** in OBS Studio. Only use authorized scenes with permission. Closing the viewer leaves the relay running. Test recordings remain on disk until you remove them. See [how to stop and clean up](SETUP.md#optional-local-obs-test).
+1. **Find an anchor.** Use a known call time or search for a distinctive phrase. YANK shows the relay’s UTC time. Convert a local call time using the date and time zone, then confirm the match against the recording.
+2. **Trace the decision.** Start three minutes before the full call and review another five to eight minutes afterward. Extend the window if the first cue or outcome falls outside it. With no call, use the first visible alert or message. Check earlier and later files as needed.
+3. **Check ownership.** What showed the dispatcher recognized the issue? What did they verify before acting? Look for the saved result or an acknowledgment from the next owner. A sent message alone leaves acceptance open.
+4. **Document the finding.** Cite the station, file and timestamp. Use **Met** or **Missed** for supported conclusions, **Unclear** for missing evidence and **N/A** only when the step did not apply. Record one strength and one coaching point.
 
-## What was tested
+For Shuttle 42, the operator saved the correct gate. The first alert still directed passengers to the wrong gate. A useful coaching point is to compare the outgoing notice with the saved board before sending. The correction is visible at 09:11:55. Whether every passenger saw it remains unclear.
 
-The [test suite](test_yank.py) passed on macOS with the optional media test enabled. It covered local sessions, station keys, archive lookup, byte-range playback, three generated RTMP publishers, an offline source, an HLS playlist and an MP4 download.
+## Run the local prototype
 
-The console runs on one computer. A manual OBS session, Windows playback and multi-host performance remain unverified. The access log tracks requests. It cannot establish who watched or for how long.
+Follow [SETUP.md](SETUP.md) for prerequisites, OBS settings, model files and verification.
 
-## Related projects
+| Start here | Expected behavior |
+| --- | --- |
+| [Browser demo](https://vlibuilds.github.io/OBS-YANK/) | Scripted case with searchable examples. No actual recording or transcription. |
+| `python yank.py` | Three silent test feeds and one offline station. Temporary eight-minute rolling archive. |
+| `python yank.py --obs` | One-computer test with an explicitly published OBS stream, persistent recordings and optional [VLip search](SETUP.md#vlip). |
 
-- [OBS Audit](https://github.com/vlibuilds/OBS-Audit) walks through how to evaluate paired evidence, document uncertainty and turn a finding into coaching.
-- [VLip](https://github.com/vlibuilds/VLip) searches a finished recording by time or phrase and exports a shorter clip with context.
+Check three things separately. Is the stream arriving? Is the recorder writing to disk? Can you play the saved segment? **Live view** shows feed and recording activity. **Recordings** lets you verify playback. **Capacity** estimates bandwidth and storage. Four streams at 2 Mbps each for three hours use about 10.8 GB before overhead.
 
-Each project works independently. A reviewer can take a saved MP4 from YANK into VLip manually.
+The public console runs on one computer. Use fictional material and keep the viewer and relay on loopback. The repository excludes live workplace data, private network settings, model weights and third-party executables. The access log records requests. It cannot establish who watched or for how long.
 
-[Vincent Li](https://github.com/vlibuilds) led the project design and development. See [credits](CREDITS.md) for implementation support and third-party components. No general open-source license is granted for the original YANK code or artwork.
+## What has been tested
+
+All seven [tests](test_yank.py) passed on macOS with the media test enabled. In a separate two-stream test, four completed recordings were available during transcription. Searching for `return` found 12 lines across the four files, and the same results were available after reloading the archive. The publishers used generated test footage and FFmpeg. A manual OBS session on Windows, remote access and a full shift remain unverified.
+
+See [test instructions and limitations](SETUP.md#tests) and [credits and licensing](CREDITS.md). No general open-source license is granted for the original YANK code or artwork.

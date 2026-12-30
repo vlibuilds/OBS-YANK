@@ -95,7 +95,7 @@ class Speech:
         self.thread = threading.Thread(target=self.worker, daemon=True)
         self.thread.start()
 
-    def add(self, entry, file):
+    def add(self, entry, file, mtime, indexed):
         ref = entry['id']
         with self.lock:
             if ref in self.items:
@@ -106,16 +106,26 @@ class Speech:
                     if saved.is_symlink():
                         raise ValueError()
                     obj = json.loads(saved.read_text(encoding='utf8'))
+                    # Legacy transcripts lack a timestamp. Trust them only when
+                    # the existing archive index still matches this exact MP4.
+                    if obj.get('mtime', mtime if indexed else None) != mtime:
+                        raise ValueError()
                     if obj['recording'] != entry or not isinstance(obj['lines'], list):
                         raise ValueError()
-                    lines = [[t, m] for t, m in obj['lines'] if isinstance(m, str) and 0 <= t < entry['duration']]
-                    self.items[ref] = ('Ready' if lines else 'No speech detected', lines)
+                    lines = obj['lines']
+                    if any(not isinstance(m, str) or not m.strip() or not 0 <= t < entry['duration']
+                           for t, m in lines):
+                        raise ValueError()
+                    status = obj['status']
+                    if (lines and status != 'Ready') or (not lines and status not in ('No speech detected', 'No audio track')):
+                        raise ValueError()
+                    self.items[ref] = (status, lines)
                     return
-                except (ValueError, TypeError, KeyError, OSError):
+                except (ValueError, TypeError, KeyError, AttributeError, OSError):
                     pass
             self.items[ref] = ('Queued' if self.active else 'Disabled', [])
         if self.active:
-            self.pending.put((entry, file))
+            self.pending.put((entry, file, mtime))
 
     def statuses(self):
         with self.lock:
@@ -147,18 +157,25 @@ class Speech:
             job = self.pending.get()
             if job is None:
                 return
-            entry, file = job
+            entry, file, mtime = job
             ref = entry['id']
             for attempt in range(2):
                 try:
                     with self.lock:
                         self.items[ref] = ('Processing' if not attempt else 'Retrying', [])
                     lines = self.convert(file, entry)
-                    state = 'Ready' if lines else 'No speech detected'
+                    # A video-only file is still a valid, playable recording.
+                    if lines is None:
+                        state, lines = 'No audio track', []
+                    else:
+                        state = 'Ready' if lines else 'No speech detected'
+                    st = file.stat()
+                    if st.st_mtime_ns != mtime or st.st_size != entry['size']:
+                        raise ValueError('Recording changed during transcription')
                     self.store.mkdir(exist_ok=True)
                     dest = self.store / (ref + '.json')
                     tmp = dest.with_suffix('.tmp')
-                    tmp.write_text(json.dumps(dict(recording=entry, lines=lines, status=state)), encoding='utf8')
+                    tmp.write_text(json.dumps(dict(recording=entry, mtime=mtime, lines=lines, status=state)), encoding='utf8')
                     tmp.replace(dest)
                     with self.lock:
                         self.items[ref] = (state, lines)
@@ -176,12 +193,17 @@ class Speech:
             raise OSError()
         opts = {'creationflags': subprocess.BELOW_NORMAL_PRIORITY_CLASS | subprocess.CREATE_NO_WINDOW} if os.name == 'nt' else {}
 
-        def call(args):
-            subprocess.run(args, check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=max(90, int(entry['duration'] * 4)), **opts)
+        def call(args, stderr=subprocess.DEVNULL):
+            subprocess.run(args, check=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=stderr, timeout=max(90, int(entry['duration'] * 4)), **opts)
         with tempfile.TemporaryDirectory(dir=self.hub.home) as work:
             w = Path(work) / 'speech.wav'
             target = Path(work) / 'lines'
-            call([FF, '-nostdin', '-v', 'error', '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', w])
+            try:
+                call([FF, '-nostdin', '-v', 'error', '-i', file, '-map', '0:a:0', '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', w], stderr=subprocess.PIPE)
+            except subprocess.CalledProcessError as exc:
+                if b'matches no streams' in (exc.stderr or b''):
+                    return None
+                raise
             call([self.exe, '-ng', '-l', 'en', '-m', self.model, '-t', '2', '-bs', '1', '-mc', '0', '-sns', '-ml', '58', '-sow', '--vad', '-vm', self.vad, '-vsd', '450', '-vp', '200', '-oj', '-of', target, '-f', w])
             lines = []
             for row in json.loads(target.with_suffix('.json').read_text(encoding='utf8'))['transcription']:
@@ -356,6 +378,8 @@ class Hub:
     def addfile(self, k, f):
         ts = float(f.stem.replace('-', '.'))
         ref = k + '-' + f.stem
+        if ref in self.files:
+            return True
         st = f.stat()
         cached = self.meta.get(ref, {})
         valid = cached.get('size') == st.st_size and cached.get('mtime') == st.st_mtime_ns
@@ -374,7 +398,7 @@ class Hub:
             if not self.demo:
                 self.added.append(entry)
         if not self.demo:
-            self.speech.add(entry, f)
+            self.speech.add(entry, f, st.st_mtime_ns, valid)
         return True
 
     def collect(self, final=False):

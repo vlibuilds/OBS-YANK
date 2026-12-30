@@ -3,11 +3,12 @@ const $=s=>document.getElementById(s),all=s=>Array.from(document.querySelectorAl
 const video=$('feed'),replay=$('replay'),modal=$('modal');
 let state=null,user=false,sample=false,tab='live',sel='',chosen='',source=null,waiting=false,sessionNo=0,limit=30,focusTime=null,only=false,allNames='',mediaWatch=null;
 const newEl=(t,cl,txt)=>{let e=document.createElement(t);if(cl)e.className=cl;if(txt!=null)e.textContent=txt;return e};
-const utcTime=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',hour:'numeric',minute:'2-digit',second:'2-digit'}),utcDate=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric'}),utcExact=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',month:'2-digit',day:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+const utcTime=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}),utcDate=new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}),utcExact=new Intl.DateTimeFormat('en-CA',{timeZone:'UTC',month:'2-digit',day:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 const wall=n=>utcTime.format(n*1000),date=n=>utcDate.format(n*1000);
 function parts(n){let p=Object.fromEntries(utcExact.formatToParts(n*1000).map(a=>[a.type,a.value]));return {day:p.year+'-'+p.month+'-'+p.day,seconds:+p.hour*3600+(+p.minute)*60+Number(p.second)}}
 const on=s=>s&&['recording','receiving'].includes(s.state);
 const timeLen=t=>Math.floor(Math.round(t)/60)+':'+String(Math.round(t)%60).padStart(2,'0');
+const position=t=>timeLen(Math.floor(t));
 const name=id=>state?.stations.find(s=>s.id===id)?.label||id;
 async function api(path,data){
  const r=await fetch('/'+path,data?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)}:{cache:'no-store'});
@@ -18,6 +19,7 @@ let catalogue=[],revision=-1,fetching=false;
 let speech={}, playing='', version=0, transcriptKey='', lookup=0;
 function signScreen(){
  ++version; ++lookup; speech={}; playing=transcriptKey=$('phrase').value=$('voiceInfo').textContent='';
+ $('day').value=$('when').value=$('stationSearch').value='';focusTime=null;limit=30;
  $('matches').dataset.key=''; $('matches').replaceChildren(); $('scriptLines').replaceChildren(); $('archives').hidden=false;
  catalogue=[];revision=-1;
  user=false;state=null;sel='';allNames='';stopLive();if(modal.open)modal.close();
@@ -106,11 +108,15 @@ function renderLive(){
 }
 $('only').onclick=()=>{only=!only;$('only').setAttribute('aria-pressed',String(only));renderStations()};
 $('stationSearch').oninput=renderStations;
-function watch(f,at=0){
- playing=f.id; transcriptKey=''; $('scriptLines').replaceChildren(); updateTranscript();
+function replayInfo(f,at,match){
+ const cue=match!==null?'   ·   Match at '+position(match)+' in this file · '+date(f.time+match)+' · '+wall(f.time+match)+' UTC':at?'   ·   Start at '+position(at):'';
+ $('rInfo').textContent=timeLen(f.duration)+'   ·   '+(f.size/1e6).toFixed(1)+' MB'+cue
+}
+function watch(f,at=0,match=null){
+ playing=f; transcriptKey=''; $('scriptLines').replaceChildren(); updateTranscript();
  stopLive();$('instructions').hidden=true;$('replayBox').hidden=false;
  $('mTitle').textContent=name(f.station)+' · '+date(f.time)+' · '+wall(f.time)+' UTC';
- $('rInfo').textContent=timeLen(f.duration)+'   ·   '+(f.size/1e6).toFixed(1)+' MB'+(at?'   ·   Cue '+timeLen(at):'');
+ replayInfo(f,at,match);
  $('dl').hidden=!state.canExport;
  if(state.canExport)$('dl').href='/download/'+f.id+'.mp4';else $('dl').removeAttribute('href');replay.src='/watch/'+f.id+'.mp4';
  replay.onloadedmetadata=()=>{if(at)replay.currentTime=Math.min(at,f.duration-.05);replay.play().catch(()=>{})};
@@ -145,18 +151,20 @@ function seekOffset(f,t){
 async function archives(){
  if(!state||!user||tab!=='recordings'||fetching)return;
  const epoch=version;
- try{const result=await api('vlip'); if(epoch!==version)return; speech=result}catch{speech={}}
- if(epoch!==version||!user||!state)return;
- if(state.revision!==revision){
-  fetching=true;
-  try{
+ fetching=true;
+ try{
+  const result=await api('vlip').catch(()=>({}));
+  if(epoch!==version||!user||!state)return;
+  speech=result;
+  if(state.revision!==revision){
    const batch=await api('catalog?after='+Math.max(0,revision));
    if(!user||epoch!==version)return;
    catalogue=(batch.reset?batch.rows:catalogue.concat(batch.rows)).sort((a,b)=>b.time-a.time);
    revision=batch.revision
-  }catch{ $('found').textContent='Could not load the recordings. Retrying…';return }
-  finally{fetching=false}
- }
+  }
+ }catch{
+  $('found').textContent='Could not load the recordings. Retrying…';return
+ }finally{fetching=false}
  if(tab!=='recordings')return;
  let list=catalogue.slice();const which=$('filterStation').value,dateWanted=$('day').value;
  if(which)list=list.filter(f=>f.station===which);
@@ -164,19 +172,21 @@ async function archives(){
   const delta=seekOffset(f,focusTime);return delta>=0&&(!dateWanted||parts(f.time+delta).day===dateWanted)
  });
  else if(dateWanted)list=list.filter(f=>parts(f.time).day===dateWanted||parts(f.time+f.duration-.1).day===dateWanted);
- searchLines(list);
+ searchLines(list,dateWanted);
  $('found').textContent=list.length+' completed segment'+(list.length===1?'':'s')+(focusTime!=null?' covering the selected time. Confirm the date and playback.':'');
  renderFiles('archives',list.slice(0,limit),'No saved segment covers this selection. Check the date and allow the current segment to finish.');
- $('more').hidden=list.length<=limit
+ $('more').hidden=!!$('phrase').value.trim()||list.length<=limit
 }
 function applyTime(){
  const v=$('when').value;focusTime=v?v.split(':').reduce((s,k)=>s*60+Number(k),0)*(v.split(':').length===2?60:1):null;
- limit=30;archives()
+ ++lookup;limit=30;archives()
 }
-$('find').onclick=applyTime;$('filterStation').onchange=applyTime;$('day').onchange=applyTime;
+$('find').onclick=applyTime;$('filterStation').onchange=applyTime;$('day').onchange=applyTime;$('when').onchange=applyTime;
+$('when').onkeydown=e=>{if(e.key==='Enter')applyTime()};
+$('browse').onclick=()=>{$('phrase').value='';applyTime()};
 $('clear').onclick=()=>{$('phrase').value='';$('filterStation').value=$('day').value=$('when').value='';applyTime()};
 $('more').onclick=()=>{limit+=30;archives()};
-$('see').onclick=()=>{$('filterStation').value=sel;$('day').value=$('when').value='';focusTime=null;switchTo('recordings')};
+$('see').onclick=()=>{$('filterStation').value=sel;$('phrase').value=$('day').value=$('when').value='';focusTime=null;limit=30;switchTo('recordings')};
 $('goLive').onclick=()=>switchTo('live');
 function events(){
  $('events').replaceChildren();
@@ -223,7 +233,7 @@ function switchTo(t){
  if(t==='planning')capacity();
  if(state){if(t==='settings')settings();if(t==='live')renderLive();if(t==='recordings')archives();if(t==='access')events()}
 }
-all('[data-tab]').forEach(e=>e.onclick=()=>{if(e.dataset.tab==='recordings'){$('filterStation').value=$('day').value=$('when').value='';focusTime=null}switchTo(e.dataset.tab)});
+all('[data-tab]').forEach(e=>e.onclick=()=>switchTo(e.dataset.tab));
 async function refresh(){
  if(waiting||!user)return;waiting=true;
  try{
@@ -243,38 +253,43 @@ function init(){boot();setInterval(refresh,3000)}
 
 
 async function updateTranscript(){
- const ref=playing, box=$('scriptLines');
- if(!ref||transcriptKey===ref)return;
+ const file=playing, box=$('scriptLines');
+ if(!file||transcriptKey===file.id)return;
+ const ref=file.id;
  try{
   const {status,lines}=await api('transcript/'+ref);
-  if(ref!==playing||!user)return;
-  const label=sample?'Silent practice feed':'VLIP · '+status;
+  if(file!==playing||!user)return;
+  const label=sample?'Silent practice feed':'VLIP · '+status+(lines.length?' · Select a line to start up to two seconds earlier. Check the original audio.':'');
   box.replaceChildren(newEl('small','',label));
-  if(['Ready','Failed','Disabled','No speech detected'].includes(status))transcriptKey=ref;
+  if(['Ready','Failed','Disabled','No audio track','No speech detected'].includes(status))transcriptKey=ref;
   for(const [at,line] of lines){
-   const b=newEl('button','phrase',timeLen(at)+' · '+line);
-   b.onclick=()=>{replay.currentTime=Math.max(0,at-2);replay.play().catch(()=>{})};
+   const b=newEl('button','phrase',position(at)+' · '+line);
+   b.onclick=()=>{replayInfo(file,0,at);replay.currentTime=Math.max(0,at-2);replay.play().catch(()=>{})};
    box.append(b)
   }
- }catch{if(ref===playing)box.textContent='Transcript unavailable. Replay is still available.'}
+ }catch{if(file===playing)box.textContent='Transcript unavailable. Replay is still available.'}
 }
-async function searchLines(files){
+async function searchLines(files,day){
  const term=$('phrase').value.trim(), seq=++lookup, box=$('matches'), note=$('voiceInfo');
  $('archives').hidden=!!term;
+ $('browse').hidden=!term;
  const ready=files.filter(f=>speech[f.id]==='Ready').length;
- const summary=sample?'Practice feeds are silent.':ready+' of '+files.length+' selected recordings have searchable speech.';
+ const summary=sample?'These practice feeds are silent. Use the time filters or try the fictional transcripts in index.html.':
+  files.length&&files.every(f=>speech[f.id]==='Disabled')?'VLIP is off. See SETUP.md to enable local transcription.':
+  ready+' of '+files.length+' selected recordings have searchable speech.';
  if(!term){box.dataset.key="";box.replaceChildren();note.textContent=summary;return}
  try{
   const hits=await api('search',{term});
   if(seq!==lookup||!user||term!==$('phrase').value.trim())return;
   const rows=[];
   for(const f of files)for(const [at,line] of hits[f.id]||[]){
+   if(day&&parts(f.time+at).day!==day)continue;
    const b=newEl('button','phrase',name(f.station)+' · '+date(f.time+at)+' · '+wall(f.time+at)+' UTC — '+line);
-   b.onclick=()=>watch(f,Math.max(0,at-2)); rows.push(b)
+   b.onclick=()=>watch(f,Math.max(0,at-2),at); rows.push(b)
   }
   if(box.dataset.key!==JSON.stringify([term,rows.map(b=>b.textContent)]))box.replaceChildren(...rows);
   box.dataset.key=JSON.stringify([term,rows.map(b=>b.textContent)]);
-  note.textContent=rows.length+' matches. '+summary+' Verify the original audio.'
+  note.textContent=rows.length+(rows.length===1?' match. ':' matches. ')+summary+(rows.length?' Verify the original audio.':'')
  }catch{if(seq===lookup){box.dataset.key='';box.replaceChildren();note.textContent='Search unavailable. Clear the phrase to browse recordings.'}}
 }
 let typing;

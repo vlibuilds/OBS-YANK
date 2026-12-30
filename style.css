@@ -198,6 +198,9 @@ nav{flex-wrap:wrap}}
 .screen.half video{object-fit:fill}
 
 .voice{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:16px 0}
-.voice input{display:block;margin-top:6px;width:min(72vw,350px)}
+.voice label{max-width:100%;flex:0 1 320px}
+.voice small{flex:1 1 230px}
+.voice input{display:block;margin-top:6px}
+#browse{white-space:normal}
 #scriptLines{max-height:21vh;overflow:auto;padding:8px}
-button.phrase{display:block;width:100%;height:auto;text-align:left;padding:10px 12px;margin:5px 0;white-space:normal;line-height:1.5}
+button.phrase{display:block;width:100%;height:auto;text-align:left;padding:10px 12px;margin:5px 0;white-space:normal;overflow-wrap:anywhere;line-height:1.5}

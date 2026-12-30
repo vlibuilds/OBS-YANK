@@ -21,6 +21,7 @@ class ConsoleTest(unittest.TestCase):
         while rtmp_port == web_port:
             rtmp_port = yank.port()
         self.hub = yank.Hub(True, web_port, rtmp_port, self.archive)
+        self.hub.speech.active = False  # Never invoke local models during unit checks.
         self.addCleanup(self.hub.shutdown)
         self.server = yank.Web((yank.LO, self.hub.port), yank.Page)
         self.server.hub = self.hub
@@ -94,6 +95,76 @@ class ConsoleTest(unittest.TestCase):
         self.assertEqual(self.request(url, Range='bytes=20-')[0], 416)
         self.hub.trim_demo()
         self.assertTrue(path.exists())
+
+    def test_closed_clip_replay_while_transcribing(self):
+        self.request('/login', self.hub.pin)
+        src = self.hub.inbox / 'studio' / 'S01'
+        src.mkdir(parents=True)
+        first = src / '1700000000-000000.mp4'
+        first.write_bytes(b'original' * 100)
+        started, release = threading.Event(), threading.Event()
+        voice = self.hub.speech
+        voice.active = True
+
+        def process(file, entry):
+            started.set()
+            release.wait(5)
+            return [[1.5, 'Shuttle confirmed']]
+
+        def package(command, **kwargs):
+            Path(command[-1]).write_bytes(first.read_bytes())
+            return yank.subprocess.CompletedProcess(command, 0)
+
+        voice.convert = process
+        self.hub.alive = True
+        self.hub.status['S01'] = {'state': 'recording'}
+        try:
+            with patch.object(yank.subprocess, 'run', side_effect=package), patch.object(yank, 'measure', return_value=10):
+                self.hub.collect()
+                self.assertEqual(self.hub.catalog(0)['rows'], [])
+                (src / '1700000010-000000.mp4').write_bytes(b'open')
+                self.hub.collect()
+            self.assertTrue(started.wait(2))
+            ref = self.hub.catalog(0)['rows'][0]['id']
+            self.assertEqual(voice.read(ref)[0], 'Processing')
+            self.assertEqual(self.request('/watch/' + ref + '.mp4', Range='bytes=0-7'), (206, b'original'))
+            self.assertEqual(voice.search('shuttle'), {})
+        finally:
+            release.set()
+        voice.finish()
+        self.assertEqual(voice.search('shuttle'), {ref: [[1.5, 'Shuttle confirmed']]})
+
+    def test_transcript_reuse_and_replacement(self):
+        folder = self.hub.archive / 'S02'
+        folder.mkdir()
+        file = folder / '1700000000-000000.mp4'
+        file.write_bytes(b'first')
+
+        def reopen(lines):
+            hub = yank.Hub(True, self.hub.port, self.hub.rtmp, self.archive)
+            hub.speech.active = True
+            try:
+                with patch.object(yank, 'measure', return_value=20), patch.object(hub.speech, 'convert', return_value=lines) as convert:
+                    hub.load_archive()
+                    hub.load_archive()
+                    self.assertEqual(hub.counts['S02'], 1)
+                    hub.speech.finish()
+                    ref = hub.catalog(0)['rows'][0]['id']
+                    return convert.call_count, hub.speech.read(ref)
+            finally:
+                hub.shutdown()
+
+        expected = [[2, 'original audio']]
+        self.assertEqual(reopen(expected), (1, ('Ready', expected)))
+        self.assertEqual(reopen([]), (0, ('Ready', expected)))
+        # Equal size, filename and duration do not guarantee equal audio.
+        modified = file.stat().st_mtime + 10
+        file.write_bytes(b'other')
+        os.utime(file, (modified, modified))
+        self.assertEqual(reopen(None), (1, ('No audio track', [])))
+        self.assertEqual(reopen([]), (0, ('No audio track', [])))
+        next((self.archive / 'Transcripts').glob('*.json')).write_text('[]')
+        self.assertEqual(reopen([]), (1, ('No speech detected', [])))
 
     @unittest.skipUnless(os.getenv('YANK_TEST_MEDIA') == '1', 'Optional local media test')
     def test_media(self):

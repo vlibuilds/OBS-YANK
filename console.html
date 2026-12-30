@@ -23,12 +23,12 @@
 <article class="card recent"><div class="row"><h2>Latest recordings</h2><button class="link" id="see">View all →</button></div><div id="recent"></div></article>
 </div></div></section>
 <section data-panel id="recordings" hidden>
-<div class="top"><div><h1>Recordings</h1><p>Completed segments on the server. Times are UTC.</p></div><button class="primary" id="goLive">Back to live</button></div>
+<div class="top"><div><h1>Recordings</h1><p>Find an incident by time or spoken words. Replay the original OBS footage to check the first cue, the response and the outcome.</p></div><button class="primary" id="goLive">Back to live</button></div>
 <article class="card inset"><div class="filters"><label>Station<select id="filterStation"></select></label><label>Date · UTC<input type="date" id="day"></label><label>Time · UTC<input type="time" id="when" step="1"></label><button id="find" class="primary">Find recording</button><button id="clear">Clear</button></div><p id="found" aria-live="polite"></p>
 <div class="voice"><label>VLIP 1.1 · Search across recordings
-<input id="phrase" type="search" maxlength="100" placeholder="Word or phrase"></label>
-<small id="voiceInfo" role="status"></small></div><div id="matches"></div><div id="archives"></div><button id="more" hidden>Show more</button></article></section>
-<section data-panel id="planning" hidden><div class="top"><div><h1>Bandwidth &amp; storage</h1><p>Compare an local recorder with an off-site recorder. These are estimates.</p></div></div>
+<input id="phrase" type="search" maxlength="100" placeholder="Word or phrase" autocomplete="off" aria-describedby="voiceInfo"></label>
+<small id="voiceInfo" role="status"></small><button id="browse" hidden>Clear phrase and browse recordings</button></div><div id="matches"></div><div id="archives"></div><button id="more" hidden>Show more</button></article></section>
+<section data-panel id="planning" hidden><div class="top"><div><h1>Bandwidth &amp; storage</h1><p>Compare a local recorder with an off-site recorder. These are estimates.</p></div></div>
 <div class="capacity"><article class="card inset"><h2>Shift assumptions</h2>
 <div class="inputs"><label>Stations streaming<input id="n" type="number" min="1" max="500" value="4"></label><label>Mbps per station<input id="b" type="number" min=".1" step=".01" max="100" value="2"></label><label>Hours per day<input id="hours" type="number" min=".1" max="24" step=".1" value="3"></label><label>Retention days<input id="days" type="number" min="1" max="3650" value="7"></label><label>Remote views at once<input id="v" type="number" value="1" min="0" max="100"></label><label>Spare capacity (%)<input id="over" type="number" min="0" max="100" value="15"></label></div>
 <p>Use the combined bitrate of the audio and video tracks. The starting figures are illustrative.</p><button id="measured">Reset to 2 Mbps</button></article>
@@ -45,7 +45,7 @@
 <article class="card"><div class="cfgtitle">03 &nbsp; / &nbsp; VIEWER</div><h2>Admin access</h2>
 <dl><dt>Local console</dt><dd id="cfglocal"></dd><dt>Private viewer</dt><dd id="cfgviewer"></dd><dt>Save MP4 in this session</dt><dd id="cfgsave"></dd></dl>
 <p>The viewer cannot control a workstation or launch OBS.</p></article></div>
-<div class="card cfginfo"><div><h2 id="cfglabel"></h2><p id="cfgmessage"></p></div><button id="calc">Plan capacity →</button></div>
+<div class="card cfginfo"><div><h2 id="cfglabel"></h2><p id="cfgmessage"></p><p>OBS streams the program to YANK. Each finished MP4 can play while optional VLIP transcribes its audio locally. In Recordings, select a transcript match to jump to the original video. See SETUP.md for installation.</p></div><button id="calc">Plan capacity →</button></div>
 </section>
 <section data-panel id="access" hidden><div class="top"><div><h1>Access log</h1><p>Latest 50 events this run. Times are UTC.</p></div></div><div class="card inset" id="events"></div></section>
 <footer><span id="foot"></span><span id="space"></span></footer>
