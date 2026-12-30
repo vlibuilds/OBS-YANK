@@ -82,6 +82,8 @@ Use a separate test profile and scene collection. Keep personal information, cre
 | Failed | Check available space, model files, CLI compatibility and libraries. The video remains available. |
 | Ready, but no results | Clear filters and try one distinctive word. Check the preceding and following segments. Misspellings or a split phrase can hide a match. |
 
+**Continue the review.** In [VLip for Windows](https://github.com/vlibuilds/VLip/blob/main/docs/windows.md#review-a-yank-recording), use a known frame to check the clock before trimming. In the [OBS Audit guide](https://github.com/vlibuilds/OBS-Audit/blob/main/GUIDE.md), see how to use the worksheet to cite the source, rate the decision and follow up on evidence gaps.
+
 ## 6. Shut down and handle test data
 
 Stop OBS streaming first. Press **Ctrl+C** in the YANK terminal and allow pending transcripts to finish. Closing a tab or signing out leaves the recorder running.

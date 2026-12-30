@@ -1,5 +1,7 @@
 # OBS YANK 1.1
 
+**1. OBS YANK · Find the recording** → [2. VLip · Clip the incident](https://github.com/vlibuilds/VLip) → [3. OBS Audit · Review the evidence](https://github.com/vlibuilds/OBS-Audit)
+
 **[Try the 15-minute audit demo](https://vlibuilds.github.io/OBS-YANK/)** · [Set up the local console](SETUP.md) · [Open the audit worksheet](https://vlibuilds.github.io/OBS-Audit/worksheet.html)
 
 Built by [Vincent Li](https://github.com/vlibuilds) · Local recording and review prototype for OBS Studio
@@ -23,6 +25,8 @@ The [replay lab](https://vlibuilds.github.io/OBS-YANK/) uses fictional screens a
 
 Try **team** to switch stations through search results. Then select **Studio 02** and look up **09:07:00**. The recording is missing. Mark that step **Unclear** unless another source establishes what happened.
 
+**Follow the case into the other tools.** In the [VLip demo](https://vlibuilds.github.io/VLip/), select **Find incident** and search for **alert**. The two alerts at 04:00 and 04:15 are elapsed times in a compressed example. Return to [OBS Audit](https://vlibuilds.github.io/OBS-Audit/) to assess the first alert at 09:09:30 and the correction at 09:11:55 on the full timeline.
+
 ## How OBS, YANK and VLip work together
 
 | Tool | What it does | What the reviewer does |
@@ -33,7 +37,9 @@ Try **team** to switch stations through search results. Then select **Studio 02*
 | **[VLip for Windows](https://github.com/vlibuilds/VLip)** | Optionally trims a saved video into a separate review clip. | Choose **Save MP4** in YANK, then open the downloaded file in VLip manually. YANK saves one whole segment per download. Keep adjacent files if the incident crosses a boundary. |
 | **[OBS Audit](https://vlibuilds.github.io/OBS-Audit/)** | Provides a practice case and a [blank worksheet](https://vlibuilds.github.io/OBS-Audit/worksheet.html). | Record your findings and timestamps. The reviewer decides what the evidence supports. |
 
-The local search runs inside YANK without the separate VLip desktop app. Clips, transcripts and ratings do not transfer automatically between the projects. Each demo uses its own clock. For example, VLip compresses the same fictional scenario into a shorter timeline.
+**Already have an OBS recording?** Open the full MP4 directly in VLip. It is the simplest way to make one continuous clip when the incident spans several YANK files. If the saved segment already shows the complete incident, you can review it in YANK and go straight to the worksheet.
+
+YANK searches its archive without the desktop app. When you open a downloaded MP4 in VLip, it can generate its own transcript. The line times can differ. Carry over the station, file start and verified event time manually. The projects do not automatically share media, transcripts or ratings.
 
 ## Review one incident
 
